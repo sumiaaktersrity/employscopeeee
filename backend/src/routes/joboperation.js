@@ -17,6 +17,16 @@
  *   GET  /api/jobs/admin/reports   -> admin fetches all reports
  *   PATCH /api/jobs/admin/reports/:id/ignore
  *   PATCH /api/jobs/admin/reports/:id/remove-job
+ *
+ * Targeted skills:
+ *   GET    /api/jobs/targeted-skills
+ *   POST   /api/jobs/targeted-skills/sync
+ *   POST   /api/jobs/targeted-skills
+ *   DELETE /api/jobs/targeted-skills/:id
+ *
+ * Learning resources:
+ *   POST   /api/jobs/targeted-skills/:id/resources
+ *   DELETE /api/jobs/targeted-skills/:id/resources/:resourceId
  */
 
 const path = require('path');
@@ -38,15 +48,6 @@ jobsRouter.use(requireUser);
 // Admin authorization is checked against public."User".role.
 const requireAdmin = requireRole('admin');
 
-// GET /api/jobs/admin/me
-// Returns the authenticated admin's numeric public.User ID.
-jobsRouter.get('/admin/me', requireAdmin, (req, res) => {
-  res.json({
-    adminId: req.userId,
-    role: req.userRole,
-  });
-});
-
 const wrap = (fn) => (req, res, next) =>
   Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -65,6 +66,15 @@ const idParam = (req) => {
 
 const clean = (s) => String(s).replace(/[,%()]/g, ' ');
 
+// GET /api/jobs/admin/me
+// Returns the authenticated admin's numeric public.User ID.
+jobsRouter.get('/admin/me', requireAdmin, (req, res) => {
+  res.json({
+    adminId: req.userId,
+    role: req.userRole,
+  });
+});
+
 /* ================================================================== *
  * Shared helpers
  * ================================================================== */
@@ -78,6 +88,7 @@ const publicCv = (r) => ({
 
 async function getCv(userId, cvId) {
   let q = supabase.from('CV').select('*').eq('userId', userId);
+
   q = cvId
     ? q.eq('id', cvId)
     : q.order('uploaded_at', { ascending: false }).limit(1);
@@ -109,7 +120,7 @@ async function listJobs({ q, location } = {}) {
   const { data, error } = await query;
   if (error) throw error;
 
-  return data.map(fmt);
+  return (data || []).map(fmt);
 }
 
 async function matchedJobsFor(cv) {
@@ -476,7 +487,7 @@ cvRouter.get('/:id/analysis', wrap(async (req, res) => {
 }));
 
 /* ================================================================== *
- * /api/jobs
+ * /api/jobs — job browsing and saved jobs
  * ================================================================== */
 
 // GET /api/jobs?q=&location=
@@ -516,7 +527,7 @@ jobsRouter.get('/saved', wrap(async (req, res) => {
   if (error) throw error;
 
   res.json({
-    jobs: data
+    jobs: (data || [])
       .filter((r) => r.JobPost && r.JobPost.isActive)
       .map((r) => fmt(r.JobPost)),
   });
@@ -579,6 +590,403 @@ jobsRouter.delete('/:id/save', wrap(async (req, res) => {
     jobId: id,
   });
 }));
+
+/* ================================================================== *
+ * TARGETED SKILLS + OPTIONAL LEARNING RESOURCES
+ *
+ * LearningRecommendation:
+ *   id, userId, skilllName, resourceUrl, title, source
+ *
+ * LearningResource:
+ *   id, learningRecommendationId, url, title, created_at
+ *
+ * "source" distinguishes job-derived skills from manually added ones.
+ * Resources are optional and are stored in LearningResource.
+ * ================================================================== */
+
+// GET /api/jobs/targeted-skills
+// Returns the user's targeted skills and their optional resources.
+jobsRouter.get('/targeted-skills', wrap(async (req, res) => {
+  const { data, error } = await supabase
+    .from('LearningRecommendation')
+    .select(`
+      id,
+      userId,
+      skilllName,
+      source,
+      LearningResource (
+        id,
+        url,
+        title,
+        created_at
+      )
+    `)
+    .eq('userId', req.userId)
+    .order('id', { ascending: false });
+
+  if (error) throw error;
+
+  const skills = (data || []).map((skill) => ({
+    id: skill.id,
+    skilllName: skill.skilllName,
+    source: skill.source || 'manual',
+    resources: skill.LearningResource || [],
+  }));
+
+  res.json({ skills });
+}));
+
+// POST /api/jobs/targeted-skills/sync
+// Derives skills from the user's currently saved jobs.
+// Existing targeted skills are never removed by this sync.
+// Therefore, unsaving a job does not delete skills already added here.
+jobsRouter.post('/targeted-skills/sync', wrap(async (req, res) => {
+  const { data: savedJobs, error: savedError } = await supabase
+    .from('SavedJob')
+    .select(`
+      JobPost (
+        id,
+        isActive,
+        JobSkill (
+          skillname
+        )
+      )
+    `)
+    .eq('userId', req.userId);
+
+  if (savedError) throw savedError;
+
+  // Collect unique skills from active saved jobs.
+  const skillMap = new Map();
+
+  for (const saved of savedJobs || []) {
+    const job = saved.JobPost;
+
+    if (!job || !job.isActive) continue;
+
+    for (const jobSkill of job.JobSkill || []) {
+      const name = String(jobSkill.skillname || '').trim();
+
+      if (!name) continue;
+
+      const key = name.toLowerCase();
+
+      if (!skillMap.has(key)) {
+        skillMap.set(key, name);
+      }
+    }
+  }
+
+  if (skillMap.size === 0) {
+    return res.json({
+      added: 0,
+      message: 'No skills found in saved jobs.',
+    });
+  }
+
+  // Fetch existing targeted skills to prevent duplicates.
+  const { data: existing, error: existingError } = await supabase
+    .from('LearningRecommendation')
+    .select('skilllName')
+    .eq('userId', req.userId);
+
+  if (existingError) throw existingError;
+
+  const existingNames = new Set(
+    (existing || []).map((row) =>
+      String(row.skilllName || '').trim().toLowerCase()
+    )
+  );
+
+  const newRows = [];
+
+  for (const [key, name] of skillMap.entries()) {
+    if (existingNames.has(key)) continue;
+
+    newRows.push({
+      userId: req.userId,
+      skilllName: name,
+      source: 'job',
+      resourceUrl: null,
+      title: null,
+    });
+  }
+
+  if (newRows.length === 0) {
+    return res.json({
+      added: 0,
+      message: 'All saved-job skills are already targeted.',
+    });
+  }
+
+  const { data: inserted, error: insertError } = await supabase
+    .from('LearningRecommendation')
+    .insert(newRows)
+    .select('id, skilllName, source');
+
+  if (insertError) throw insertError;
+
+  res.status(201).json({
+    added: (inserted || []).length,
+    skills: inserted || [],
+  });
+}));
+
+// POST /api/jobs/targeted-skills
+// Manually add a targeted skill.
+// Body: { "skilllName": "Python" }
+jobsRouter.post('/targeted-skills', wrap(async (req, res) => {
+  const skillName = String(req.body?.skilllName || '').trim();
+
+  if (!skillName) {
+    return res.status(400).json({
+      error: 'Skill name is required.',
+    });
+  }
+
+  if (skillName.length > 120) {
+    return res.status(400).json({
+      error: 'Skill name cannot exceed 120 characters.',
+    });
+  }
+
+  const { data: existing, error: existingError } = await supabase
+    .from('LearningRecommendation')
+    .select('id, skilllName')
+    .eq('userId', req.userId);
+
+  if (existingError) throw existingError;
+
+  const duplicate = (existing || []).some(
+    (row) =>
+      String(row.skilllName || '').trim().toLowerCase() ===
+      skillName.toLowerCase()
+  );
+
+  if (duplicate) {
+    return res.status(409).json({
+      error: 'This skill is already in your targeted skills.',
+    });
+  }
+
+  const { data, error } = await supabase
+    .from('LearningRecommendation')
+    .insert({
+      userId: req.userId,
+      skilllName: skillName,
+      source: 'manual',
+      resourceUrl: null,
+      title: null,
+    })
+    .select('id, skilllName, source')
+    .single();
+
+  if (error) throw error;
+
+  res.status(201).json({
+    skill: {
+      ...data,
+      resources: [],
+    },
+  });
+}));
+
+// DELETE /api/jobs/targeted-skills/:id
+// Deletes a targeted skill and its resources.
+// Resources are deleted first because the FK has no ON DELETE CASCADE.
+jobsRouter.delete('/targeted-skills/:id', wrap(async (req, res) => {
+  const id = idParam(req);
+
+  if (!id) {
+    return res.status(400).json({
+      error: 'Invalid targeted skill ID.',
+    });
+  }
+
+  const { data: skill, error: skillError } = await supabase
+    .from('LearningRecommendation')
+    .select('id')
+    .eq('id', id)
+    .eq('userId', req.userId)
+    .maybeSingle();
+
+  if (skillError) throw skillError;
+
+  if (!skill) {
+    return res.status(404).json({
+      error: 'Targeted skill not found.',
+    });
+  }
+
+  const { error: resourceError } = await supabase
+    .from('LearningResource')
+    .delete()
+    .eq('learningRecommendationId', id);
+
+  if (resourceError) throw resourceError;
+
+  const { error: deleteError } = await supabase
+    .from('LearningRecommendation')
+    .delete()
+    .eq('id', id)
+    .eq('userId', req.userId);
+
+  if (deleteError) throw deleteError;
+
+  res.json({
+    deleted: true,
+    skillId: id,
+  });
+}));
+
+// POST /api/jobs/targeted-skills/:id/resources
+// Adds an optional URL resource to a targeted skill.
+// Body: { "url": "https://...", "title": "Optional title" }
+jobsRouter.post(
+  '/targeted-skills/:id/resources',
+  wrap(async (req, res) => {
+    const skillId = idParam(req);
+
+    if (!skillId) {
+      return res.status(400).json({
+        error: 'Invalid targeted skill ID.',
+      });
+    }
+
+    const url = String(req.body?.url || '').trim();
+    const title = String(req.body?.title || '').trim();
+
+    if (!url) {
+      return res.status(400).json({
+        error: 'Resource URL is required.',
+      });
+    }
+
+    if (url.length > 2048) {
+      return res.status(400).json({
+        error: 'Resource URL is too long.',
+      });
+    }
+
+    let parsedUrl;
+
+    try {
+      parsedUrl = new URL(url);
+    } catch {
+      return res.status(400).json({
+        error: 'Enter a valid URL.',
+      });
+    }
+
+    if (
+      !['http:', 'https:'].includes(parsedUrl.protocol) ||
+      !parsedUrl.hostname
+    ) {
+      return res.status(400).json({
+        error: 'Resource URL must begin with http:// or https://.',
+      });
+    }
+
+    if (title.length > 200) {
+      return res.status(400).json({
+        error: 'Resource title cannot exceed 200 characters.',
+      });
+    }
+
+    // Confirm that this targeted skill belongs to the authenticated user.
+    const { data: skill, error: skillError } = await supabase
+      .from('LearningRecommendation')
+      .select('id')
+      .eq('id', skillId)
+      .eq('userId', req.userId)
+      .maybeSingle();
+
+    if (skillError) throw skillError;
+
+    if (!skill) {
+      return res.status(404).json({
+        error: 'Targeted skill not found.',
+      });
+    }
+
+    const { data, error } = await supabase
+      .from('LearningResource')
+      .insert({
+        learningRecommendationId: skillId,
+        url,
+        title: title || null,
+      })
+      .select('id, learningRecommendationId, url, title, created_at')
+      .single();
+
+    if (error) throw error;
+
+    res.status(201).json({
+      resource: data,
+    });
+  })
+);
+
+// DELETE /api/jobs/targeted-skills/:id/resources/:resourceId
+// Deletes one resource belonging to one of the user's targeted skills.
+jobsRouter.delete(
+  '/targeted-skills/:id/resources/:resourceId',
+  wrap(async (req, res) => {
+    const skillId = idParam(req);
+    const resourceId = Number(req.params.resourceId);
+
+    if (
+      !skillId ||
+      !Number.isInteger(resourceId) ||
+      resourceId <= 0
+    ) {
+      return res.status(400).json({
+        error: 'Invalid targeted skill or resource ID.',
+      });
+    }
+
+    // Verify ownership of the parent targeted skill.
+    const { data: skill, error: skillError } = await supabase
+      .from('LearningRecommendation')
+      .select('id')
+      .eq('id', skillId)
+      .eq('userId', req.userId)
+      .maybeSingle();
+
+    if (skillError) throw skillError;
+
+    if (!skill) {
+      return res.status(404).json({
+        error: 'Targeted skill not found.',
+      });
+    }
+
+    const { data: resource, error: resourceError } = await supabase
+      .from('LearningResource')
+      .delete()
+      .eq('id', resourceId)
+      .eq('learningRecommendationId', skillId)
+      .select('id')
+      .maybeSingle();
+
+    if (resourceError) throw resourceError;
+
+    if (!resource) {
+      return res.status(404).json({
+        error: 'Learning resource not found.',
+      });
+    }
+
+    res.json({
+      deleted: true,
+      resourceId,
+    });
+  })
+);
+
+/* ================================================================== *
+ * Job reports
+ * ================================================================== */
 
 // POST /api/jobs/:id/report
 // Body: { reason }
