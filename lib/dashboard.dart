@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import "dashboard_screen2.dart";
 import 'tempatesave.dart';
 import 'createcv.dart';
+import 'targeted.dart';
 //import '/login.dart';
 import 'presave.dart';
 
@@ -301,10 +302,12 @@ Text(
             height: 40,
             child: OutlinedButton(
               onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const Dashboard()),
-                );
+              Navigator.push(
+  context,
+  MaterialPageRoute(
+    builder: (context) => const TargetedJobsPage(),
+  ),
+);
               },
               style: OutlinedButton.styleFrom(
                 backgroundColor: const Color.fromARGB(97, 58, 55, 84),
