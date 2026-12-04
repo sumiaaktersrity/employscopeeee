@@ -61,7 +61,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 
       // Step 2: Ask the backend to verify the user's admin role.
       // ApiClient automatically attaches the Supabase access token.
-      final response = await ApiClient.dio.get('/jobs/admin/me');
+      final response = await ApiClient.dio.get('/api/jobs/admin/me');
 
       final returnedAdminId =
           response.data['adminId'].toString();

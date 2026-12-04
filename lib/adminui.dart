@@ -27,6 +27,18 @@ class _AdminUIState extends State<AdminUI> {
     fetchReports();
   }
 
+  // Reports belonging to removed jobs are excluded from the UI.
+  List<Map<String, dynamic>> get visibleReports {
+    return reports.where((report) {
+      final status = (report['status'] ?? 'Pending')
+          .toString()
+          .trim()
+          .toLowerCase();
+
+      return status != 'removed';
+    }).toList();
+  }
+
   Future<void> fetchReports() async {
     if (mounted) {
       setState(() {
@@ -36,7 +48,10 @@ class _AdminUIState extends State<AdminUI> {
     }
 
     try {
-      final response = await ApiClient.dio.get('/api/jobs/admin/reports');
+      final response = await ApiClient.dio.get(
+        '/api/jobs/admin/reports',
+      );
+
       final raw = response.data['reports'] as List<dynamic>? ?? [];
 
       if (!mounted) return;
@@ -49,6 +64,7 @@ class _AdminUIState extends State<AdminUI> {
       });
     } catch (e) {
       if (!mounted) return;
+
       setState(() {
         loading = false;
         loadError = ApiClient.messageFrom(e);
@@ -59,7 +75,7 @@ class _AdminUIState extends State<AdminUI> {
   int get reportsToday {
     final now = DateTime.now();
 
-    return reports.where((report) {
+    return visibleReports.where((report) {
       final raw = report['createdAt'];
       if (raw == null) return false;
 
@@ -74,12 +90,16 @@ class _AdminUIState extends State<AdminUI> {
 
   void snack(String message) {
     if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: deepPurple,
         content: Text(
           message,
-          style: GoogleFonts.getFont('IBM Plex Serif', color: Colors.white),
+          style: GoogleFonts.getFont(
+            'IBM Plex Serif',
+            color: Colors.white,
+          ),
         ),
       ),
     );
@@ -124,7 +144,7 @@ class _AdminUIState extends State<AdminUI> {
     await performAction(
       reportId,
       '/api/jobs/admin/reports/$reportId/remove-job',
-      'Job removed. All reports for this job have been marked Removed.',
+      'Job removed. All reports for this job have been removed from the dashboard.',
     );
   }
 
@@ -144,7 +164,9 @@ class _AdminUIState extends State<AdminUI> {
     } catch (e) {
       snack(ApiClient.messageFrom(e));
     } finally {
-      if (mounted) setState(() => actionLoading = false);
+      if (mounted) {
+        setState(() => actionLoading = false);
+      }
     }
   }
 
@@ -293,7 +315,9 @@ class _AdminUIState extends State<AdminUI> {
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: actionLoading ? null : () => ignoreReport(reportId),
+                    onPressed: actionLoading
+                        ? null
+                        : () => ignoreReport(reportId),
                     style: OutlinedButton.styleFrom(
                       backgroundColor: const Color.fromARGB(60, 58, 55, 84),
                       foregroundColor: lavender,
@@ -316,7 +340,9 @@ class _AdminUIState extends State<AdminUI> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: actionLoading ? null : () => removeJob(reportId),
+                    onPressed: actionLoading
+                        ? null
+                        : () => removeJob(reportId),
                     style: OutlinedButton.styleFrom(
                       backgroundColor: const Color.fromARGB(80, 120, 35, 55),
                       foregroundColor: Colors.redAccent.shade100,
@@ -344,6 +370,8 @@ class _AdminUIState extends State<AdminUI> {
 
   @override
   Widget build(BuildContext context) {
+    final displayedReports = visibleReports;
+
     return Scaffold(
       backgroundColor: navy,
       appBar: AppBar(
@@ -403,7 +431,7 @@ class _AdminUIState extends State<AdminUI> {
                       children: [
                         statCard(
                           'Total Reports',
-                          reports.length.toString(),
+                          displayedReports.length.toString(),
                           Icons.flag_outlined,
                         ),
                         const SizedBox(width: 12),
@@ -424,7 +452,10 @@ class _AdminUIState extends State<AdminUI> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Could not load reports', style: headingStyle(17)),
+                            Text(
+                              'Could not load reports',
+                              style: headingStyle(17),
+                            ),
                             const SizedBox(height: 8),
                             Text(loadError!, style: bodyStyle(13)),
                             const SizedBox(height: 12),
@@ -435,15 +466,15 @@ class _AdminUIState extends State<AdminUI> {
                           ],
                         ),
                       )
-                    else if (reports.isEmpty)
+                    else if (displayedReports.isEmpty)
                       glassCard(
                         child: Text(
-                          'No job reports have been submitted yet.',
+                          'No pending or active reports to display.',
                           style: bodyStyle(14),
                         ),
                       )
                     else
-                      ...reports.map(
+                      ...displayedReports.map(
                         (report) => Padding(
                           padding: const EdgeInsets.only(bottom: 16),
                           child: reportCard(report),

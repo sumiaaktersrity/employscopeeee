@@ -90,11 +90,17 @@ class _CreateCvPageState extends State<CreateCvPage> {
           filename: _pdfName ?? 'job.pdf',
         ));
       }
+final streamed =
+    await request.send().timeout(const Duration(seconds: 90));
+final response = await http.Response.fromStream(streamed);
 
-      final streamed =
-          await request.send().timeout(const Duration(seconds: 90));
-      final response = await http.Response.fromStream(streamed);
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
+// DEBUG: print the server response in the Flutter terminal.
+debugPrint('========== CREATE CV API RESPONSE ==========');
+debugPrint('Status code: ${response.statusCode}');
+debugPrint('Response body: ${response.body}');
+debugPrint('============================================');
+
+final body = jsonDecode(response.body) as Map<String, dynamic>;
 
       if (response.statusCode != 200) {
         throw (body['error'] ?? 'Something went wrong').toString();

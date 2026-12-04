@@ -224,9 +224,19 @@ async function callGemini(jobText) {
       throw new HttpError(429, 'AI free-tier limit reached. Try again in a minute.');
     }
     if (!resp.ok) {
-      console.error('Gemini error', resp.status, await resp.text().catch(() => ''));
-      throw new HttpError(502, 'The AI service returned an error');
-    }
+  const geminiError = await resp.text().catch(() => 'Could not read Google error response');
+
+  console.error('\n========== GEMINI API ERROR ==========');
+  console.error('HTTP Status:', resp.status);
+  console.error('Google Response:', geminiError);
+  console.error('Model:', GEMINI_MODEL);
+  console.error('======================================\n');
+
+  throw new HttpError(
+    502,
+    `Gemini API Error (${resp.status}): ${geminiError}`
+  );
+}
 
     const data = await resp.json();
     const raw = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';

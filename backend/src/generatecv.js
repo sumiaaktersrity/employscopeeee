@@ -313,7 +313,7 @@ function renderPdf(p, st) {
     };
 
     const para = (t) => {
-      doc.font(R).fontSize(10).fillColor(st.text).text(t, M, doc.y, { width: W });
+      doc.font(R).fontSize(16).fillColor(st.text).text(t, M, doc.y, { width: W });
       doc.moveDown(0.3);
     };
     const bullet = (t) => para(`\u2022  ${t}`);
