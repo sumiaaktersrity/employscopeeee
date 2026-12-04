@@ -281,40 +281,40 @@ function renderPdf(p, st) {
     // ----- header: name, contact info -----
     if (st.headerStyle === 'banner') {
       doc.rect(0, 0, doc.page.width, 100).fill(st.accent);
-      doc.font(B).fontSize(26).fillColor(onAccent).text(p.name, M, 26, { width: W });
-      doc.font(R).fontSize(9).fillColor(onAccent).text(contactLine, M, doc.y + 4, { width: W });
+      doc.font(B).fontSize(34).fillColor(onAccent).text(p.name, M, 34, { width: W });
+      doc.font(R).fontSize(16).fillColor(onAccent).text(contactLine, M, doc.y + 4, { width: W });
       doc.y = 100 + 10;
     } else {
       const align = st.headerStyle === 'centered' ? 'center' : 'left';
-      doc.font(B).fontSize(26).fillColor(st.accent).text(p.name, M, M, { width: W, align });
-      doc.font(R).fontSize(9).fillColor(st.text).text(contactLine, M, doc.y + 4, { width: W, align });
+      doc.font(B).fontSize(34).fillColor(st.accent).text(p.name, M, M, { width: W, align });
+      doc.font(R).fontSize(16).fillColor(st.text).text(contactLine, M, doc.y + 4, { width: W, align });
       doc.moveDown(0.5);
     }
     doc.x = M;
 
     const section = (title) => {
-      doc.moveDown(0.7);
+      doc.moveDown(1);
       const y = doc.y;
       if (st.headingStyle === 'bar') {
         doc.rect(M, y, W, 18).fill(st.accent);
-        doc.font(B).fontSize(11).fillColor(onAccent).text(title.toUpperCase(), M + 8, y + 4, { width: W - 16 });
+        doc.font(B).fontSize(26).fillColor(onAccent).text(title.toUpperCase(), M + 8, y + 4, { width: W - 16 });
         doc.y = y + 24;
       } else {
-        doc.font(B).fontSize(12).fillColor(st.accent).text(title.toUpperCase(), M, y, { width: W });
+        doc.font(B).fontSize(28).fillColor(st.accent).text(title.toUpperCase(), M, y, { width: W });
         if (st.headingStyle === 'underline') {
           const ly = doc.y + 2;
           doc.moveTo(M, ly).lineTo(M + W, ly).lineWidth(1).strokeColor(st.accent).stroke();
           doc.y = ly + 6;
         } else {
-          doc.moveDown(0.3);
+          doc.moveDown(0.7);
         }
       }
       doc.x = M;
     };
 
     const para = (t) => {
-      doc.font(R).fontSize(16).fillColor(st.text).text(t, M, doc.y, { width: W });
-      doc.moveDown(0.3);
+      doc.font(R).fontSize(22).fillColor(st.text).text(t, M, doc.y, { width: W });
+      doc.moveDown(0.7);
     };
     const bullet = (t) => para(`\u2022  ${t}`);
 
@@ -343,11 +343,11 @@ function renderPdf(p, st) {
     if (edu.length) {
       section('Education');
       for (const e of edu) {
-        doc.font(B).fontSize(10).fillColor(st.text).text(str(e.degree, 200) || 'Degree', M, doc.y, { width: W });
+        doc.font(B).fontSize(26).fillColor(st.text).text(str(e.degree, 200) || 'Degree', M, doc.y, { width: W });
         const dates = e.start || e.end ? `${e.start || ''} - ${e.end || ''}` : '';
         const line = [e.institution, dates, e.gpa ? `CGPA ${e.gpa}` : ''].filter(Boolean).join('   |   ');
         if (line) para(line);
-        doc.moveDown(0.2);
+        doc.moveDown(0.7);
       }
     }
 
