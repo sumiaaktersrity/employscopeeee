@@ -62,22 +62,18 @@ class Dashboard extends StatelessWidget {
     );
   },
 ),
-        ListTile(
-          leading: const Icon(Icons.description, color: Colors.white),
-          title: const Text('Your Career goals', style: TextStyle(color: Colors.white)),
-          onTap: () {
-            Navigator.pop(context);
-            // Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateCvPage()));
-          },
-        ),
-        ListTile(
-          leading: const Icon(Icons.work, color: Colors.white),
-          title: const Text('Skill Gap analysis', style: TextStyle(color: Colors.white)),
-          onTap: () {
-            Navigator.pop(context);
-            // Navigator.push(context, MaterialPageRoute(builder: (_) => const JobsPage()));
-          },
-        ),
+      ListTile(
+  leading: const Icon(Icons.description, color: Colors.white),
+  title: const Text('Your Career goals', style: TextStyle(color: Colors.white)),
+  onTap: () {
+    Navigator.pop(context); // closes the drawer
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const TargetedJobsPage()),
+    );
+  },
+),
+       
         ListTile(
           leading: const Icon(Icons.settings, color: Colors.white),
           title: const Text('Settings', style: TextStyle(color: Colors.white)),
@@ -260,40 +256,7 @@ Text(
           ),
         ),
 
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-          child: SizedBox(
-            width: double.infinity,
-            height: 40,
-            child: OutlinedButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const Dashboard()),
-                );
-              },
-              style: OutlinedButton.styleFrom(
-                backgroundColor: const Color.fromARGB(97, 58, 55, 84),
-                side: const BorderSide(
-                  color: Color.fromARGB(189, 202, 190, 231),
-                  width: 0,
-                ),
-                shadowColor: const Color.fromARGB(217, 38, 39, 41),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(5),
-                ),
-              ),
-              child: Text(
-                'Skill Gap Analysis\n',
-                style: GoogleFonts.getFont(
-                  'IBM Plex Serif',
-                  color: const Color.fromARGB(255, 199, 190, 229),
-                  fontSize: 20,
-                ),
-              ),
-            ),
-          ),
-        ),
+      
 
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),

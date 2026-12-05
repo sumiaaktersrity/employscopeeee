@@ -480,11 +480,8 @@ class _AppDrawer extends StatelessWidget {
                 icon: Icons.description_outlined,
                 label: 'Your Career goals',
               ),
-              _DrawerItem(
-                icon: Icons.work_outline,
-                label: 'Skill Gap analysis',
-              ),
-              _DrawerItem(icon: Icons.settings_outlined, label: 'Settings'),
+             
+             
             ],
           ),
         ),

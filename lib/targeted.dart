@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -175,7 +174,10 @@ class _TargetedJobsPageState extends State<TargetedJobsPage> {
       ),
     );
 
-    controller.dispose();
+    // NOTE: controller is intentionally NOT disposed here. The dialog is
+    // still animating out when showDialog returns, and the TextField is
+    // still using it. Disposing it here caused the
+    // '_dependents.isEmpty' assertion.
 
     if (skillName == null || skillName.trim().isEmpty) return;
 
@@ -287,8 +289,8 @@ class _TargetedJobsPageState extends State<TargetedJobsPage> {
       ),
     );
 
-    titleController.dispose();
-    urlController.dispose();
+    // NOTE: controllers are intentionally NOT disposed here, same reason
+    // as in _addManualSkill.
 
     if (result == null) return;
 
@@ -494,42 +496,57 @@ class _TargetedJobsPageState extends State<TargetedJobsPage> {
   }
 
   Widget _buildManualSkillsSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Add Your Targeted Skill',
-                style: AppTextStyles.sectionHeading,
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: AppDecorations.card(radius: AppRadii.smallCard),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Add Your Targeted Skill',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-            ),
-            IconButton(
-              tooltip: 'Add a targeted skill',
-              onPressed: _addManualSkill,
-              icon: const Icon(
-                Icons.add_circle_outline,
-                color: AppColors.accentInfo,
-                size: 27,
+              IconButton(
+                tooltip: 'Add a targeted skill',
+                onPressed: _addManualSkill,
+                icon: const Icon(
+                  Icons.add_circle,
+                  color: AppColors.accentInfo,
+                  size: 30,
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Add skills you want to learn independently.',
-          style: AppTextStyles.caption,
-        ),
-        const SizedBox(height: 14),
-        if (_manualSkills.isEmpty)
+            ],
+          ),
+          const SizedBox(height: 6),
           const Text(
-            'You have not added any skills manually.',
-            style: AppTextStyles.body,
-          )
-        else
-          ..._manualSkills.map(_buildSkillCard),
-      ],
+            'Add skills you want to learn independently.',
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (_manualSkills.isEmpty)
+            const Text(
+              'You have not added any skills manually.',
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 14,
+              ),
+            )
+          else
+            ..._manualSkills.map(_buildSkillCard),
+        ],
+      ),
     );
   }
 
@@ -685,131 +702,128 @@ class _TargetedJobsPageState extends State<TargetedJobsPage> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: AppDecorations.card(radius: AppRadii.smallCard),
-      child: Theme(
-        data: Theme.of(context).copyWith(
-          dividerColor: Colors.transparent,
+      child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 8,
         ),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 8,
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+        iconColor: AppColors.accentInfo,
+        collapsedIconColor: AppColors.textSecondary,
+        title: Text(
+          title,
+          style: AppTextStyles.body.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700,
+            fontSize: 15,
           ),
-          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-          iconColor: AppColors.accentInfo,
-          collapsedIconColor: AppColors.textSecondary,
-          title: Text(
-            title,
-            style: AppTextStyles.body.copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-            ),
-          ),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  company,
-                  style: AppTextStyles.body.copyWith(
-                    color: AppColors.accentInfo,
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                company,
+                style: AppTextStyles.body.copyWith(
+                  color: AppColors.accentInfo,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.location_on_outlined,
+                    size: 14,
+                    color: AppColors.textSecondary,
                   ),
-                ),
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.location_on_outlined,
-                      size: 14,
-                      color: AppColors.textSecondary,
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(location, style: AppTextStyles.caption),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(location, style: AppTextStyles.caption),
+                  ),
+                ],
+              ),
+            ],
           ),
-          trailing: IconButton(
-            tooltip: 'Remove from Targeted Jobs',
-            onPressed: jobId == null || isDeleting
-                ? null
-                : () => _removeSavedJob(jobId),
-            icon: isDeleting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.accentGap,
-                    ),
-                  )
-                : const Icon(
-                    Icons.delete_outline,
+        ),
+        trailing: IconButton(
+          tooltip: 'Remove from Targeted Jobs',
+          onPressed: jobId == null || isDeleting
+              ? null
+              : () => _removeSavedJob(jobId),
+          icon: isDeleting
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
                     color: AppColors.accentGap,
                   ),
+                )
+              : const Icon(
+                  Icons.delete_outline,
+                  color: AppColors.accentGap,
+                ),
+        ),
+        children: [
+          const Divider(color: AppColors.cardBorder),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Job Description',
+              style: AppTextStyles.sectionHeading,
+            ),
           ),
-          children: [
-            const Divider(color: AppColors.cardBorder),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              description.isEmpty
+                  ? 'No job description is available.'
+                  : description,
+              style: AppTextStyles.body.copyWith(height: 1.6),
+            ),
+          ),
+          if (skills.isNotEmpty) ...[
+            const SizedBox(height: 20),
             const Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Job Description',
+                'Required Skills',
                 style: AppTextStyles.sectionHeading,
               ),
             ),
             const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                description.isEmpty
-                    ? 'No job description is available.'
-                    : description,
-                style: AppTextStyles.body.copyWith(height: 1.6),
-              ),
-            ),
-            if (skills.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Required Skills',
-                  style: AppTextStyles.sectionHeading,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: skills.map((skill) {
-                  final name = (skill['name'] ?? '').toString();
-                  final required = skill['required'] == true;
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: skills.map((skill) {
+                final name = (skill['name'] ?? '').toString();
+                final required = skill['required'] == true;
 
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 7,
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.accentInfo.withOpacity(0.13),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.cardBorder),
+                  ),
+                  child: Text(
+                    required ? name : '$name (Optional)',
+                    style: AppTextStyles.caption.copyWith(
+                      color: AppColors.textPrimary,
                     ),
-                    decoration: BoxDecoration(
-                      color: AppColors.accentInfo.withOpacity(0.13),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.cardBorder),
-                    ),
-                    child: Text(
-                      required ? name : '$name (Optional)',
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ],
+                  ),
+                );
+              }).toList(),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
