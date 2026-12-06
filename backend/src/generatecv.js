@@ -16,19 +16,16 @@ require('dotenv').config();
 
 const express = require('express');
 const PDFDocument = require('pdfkit');
-const { supabase } = require('./config/supabase');
+const { supabase, BUCKET } = require('./config/supabase');
 const { requireUser } = require('./middleware/auth');
 
 const router = express.Router();
-const { supabase, BUCKET } = require('./config/supabase');
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_MODEL;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-// Where the profile photo lives. CHANGE THESE TWO to match your /api/profile route:
-//  - PHOTO_COLUMN: the UserInfo column that holds the photo path (or a full URL)
-//  - PHOTO_BUCKET: the Supabase storage bucket that holds it
+// Profile photo: same column and bucket that server.js uses for /api/profile/photo
 const PHOTO_COLUMN = 'photourl';
 const PHOTO_BUCKET = BUCKET;
 
@@ -639,6 +636,8 @@ router.post('/', requireUser, async (req, res, next) => {
       callGemini(buildPrompt(profile, requirements), img),
       loadPhoto(profile.photoRef),
     ]);
+
+    console.log('cvgen photo -> photourl:', profile.photoRef, '| bytes:', photo ? photo.length : null, '| template photo slot:', ai.style?.photo);
 
     // Saved skills Gemini picked (must come from the user's own list).
     const byLower = new Map(profile.skills.map((s) => [s.toLowerCase(), s]));
