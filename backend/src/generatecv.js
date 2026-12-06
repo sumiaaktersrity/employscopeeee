@@ -20,6 +20,7 @@ const { supabase } = require('./config/supabase');
 const { requireUser } = require('./middleware/auth');
 
 const router = express.Router();
+const { supabase, BUCKET } = require('./config/supabase');
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_MODEL;
@@ -28,8 +29,8 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 // Where the profile photo lives. CHANGE THESE TWO to match your /api/profile route:
 //  - PHOTO_COLUMN: the UserInfo column that holds the photo path (or a full URL)
 //  - PHOTO_BUCKET: the Supabase storage bucket that holds it
-const PHOTO_COLUMN = process.env.PHOTO_COLUMN || 'photoPath';
-const PHOTO_BUCKET = process.env.PHOTO_BUCKET || 'photos';
+const PHOTO_COLUMN = 'photourl';
+const PHOTO_BUCKET = BUCKET;
 
 const httpError = (status, message) => Object.assign(new Error(message), { status });
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
