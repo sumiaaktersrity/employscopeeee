@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
+import 'package:open_filex/open_filex.dart';
+
 import 'package:employscope/config/api_config.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -544,15 +548,20 @@ class _CvPreviewPage extends StatelessWidget {
   const _CvPreviewPage({required this.pdf});
 
   Future<void> _approve(BuildContext context) async {
-    try {
-      await Printing.sharePdf(bytes: pdf, filename: 'cv.pdf');
-    } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save the PDF.')),
-      );
-    }
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File(
+        '${dir.path}/cv_${DateTime.now().millisecondsSinceEpoch}.pdf');
+    await file.writeAsBytes(pdf);
+    messenger.showSnackBar(const SnackBar(content: Text('CV saved.')));
+    await OpenFilex.open(file.path);
+  } catch (_) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Could not save the PDF.')),
+    );
   }
+}
 
   @override
   Widget build(BuildContext context) {

@@ -20,6 +20,8 @@ dependencies:
   supabase_flutter: ^2.18.3
   flutter_dotenv: ^6.0.1
   printing: ^5.15.1
+  path_provider: ^2.1.6
+  open_filex: ^5.0.0
 
 dev_dependencies:
   flutter_test:
