@@ -51,6 +51,7 @@ class JobModel {
   final String title;
   final String company;
   final String location;
+  final String description;
   final int? matchPercent;
 
   const JobModel({
@@ -58,6 +59,7 @@ class JobModel {
     required this.title,
     required this.company,
     required this.location,
+    this.description = '',
     this.matchPercent,
   });
 
@@ -66,6 +68,7 @@ class JobModel {
         title: (j['title'] ?? '').toString(),
         company: (j['company'] ?? '').toString(),
         location: (j['location'] ?? '').toString(),
+        description: (j['description'] ?? '').toString(),
         matchPercent: (j['matchPercent'] as num?)?.toInt(),
       );
 
@@ -76,6 +79,7 @@ class JobModel {
         title: title,
         company: company,
         location: location,
+        description: description,
         matchPercent: matchPercent ?? 0,
         showMatch: matchPercent != null,
       );
@@ -139,4 +143,4 @@ class SkillGap {
             .toList(),
         aiGenerated: j['aiGenerated'] == true,
       );
-}
+}

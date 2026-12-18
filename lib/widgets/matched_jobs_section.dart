@@ -8,6 +8,7 @@ class JobListing {
   final String title;
   final String company;
   final String location;
+  final String description;
   final int matchPercent;
   final bool showMatch;
 
@@ -17,6 +18,7 @@ class JobListing {
     required this.title,
     required this.company,
     required this.location,
+    this.description = '',
     this.matchPercent = 0,
     this.showMatch = true,
   });
@@ -26,7 +28,6 @@ class MatchedJobsSection extends StatelessWidget {
   final String title;
   final List<JobListing> jobs;
   final void Function(JobListing)? onTapJob;
-  final VoidCallback? onSeeAll;
   final void Function(JobListing)? onToggleSave;
   final void Function(JobListing)? onReport;
   final String? emptyText;
@@ -36,7 +37,6 @@ class MatchedJobsSection extends StatelessWidget {
     required this.title,
     required this.jobs,
     this.onTapJob,
-    this.onSeeAll,
     this.onToggleSave,
     this.onReport,
     this.emptyText,
@@ -65,18 +65,6 @@ class MatchedJobsSection extends StatelessWidget {
                   Text(title, style: AppTextStyles.sectionHeading),
                 ],
               ),
-              if (onSeeAll != null)
-                GestureDetector(
-                  onTap: onSeeAll,
-                  child: const Text(
-                    'See all',
-                    style: TextStyle(
-                      color: AppColors.accentInfo,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
             ],
           ),
           const SizedBox(height: 14),
@@ -90,32 +78,88 @@ class MatchedJobsSection extends StatelessWidget {
               ),
             )
           else
-            Column(
-              children: [
-                for (int i = 0; i < jobs.length; i++) ...[
-                  _JobTile(
-                    job: jobs[i],
-                    onTap: () => onTapJob?.call(jobs[i]),
-                    onToggleSave: onToggleSave == null
-                        ? null
-                        : () => onToggleSave!(jobs[i]),
-                    onReport: onReport == null
-                        ? null
-                        : () => onReport!(jobs[i]),
-                  ),
-                  if (i != jobs.length - 1)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Divider(
-                        color: AppColors.cardBorder,
-                        height: 1,
-                      ),
-                    ),
-                ],
-              ],
+            _CollapsibleJobList(
+              jobs: jobs,
+              onTapJob: onTapJob,
+              onToggleSave: onToggleSave,
+              onReport: onReport,
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Shows the first [previewCount] jobs; the rest appear only after "See all".
+class _CollapsibleJobList extends StatefulWidget {
+  static const int previewCount = 4;
+
+  final List<JobListing> jobs;
+  final void Function(JobListing)? onTapJob;
+  final void Function(JobListing)? onToggleSave;
+  final void Function(JobListing)? onReport;
+
+  const _CollapsibleJobList({
+    required this.jobs,
+    this.onTapJob,
+    this.onToggleSave,
+    this.onReport,
+  });
+
+  @override
+  State<_CollapsibleJobList> createState() => _CollapsibleJobListState();
+}
+
+class _CollapsibleJobListState extends State<_CollapsibleJobList> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final jobs = widget.jobs;
+    final canCollapse = jobs.length > _CollapsibleJobList.previewCount;
+    final visible = (canCollapse && !_expanded)
+        ? jobs.take(_CollapsibleJobList.previewCount).toList()
+        : jobs;
+
+    return Column(
+      children: [
+        for (int i = 0; i < visible.length; i++) ...[
+          _JobTile(
+            job: visible[i],
+            onTap: () => widget.onTapJob?.call(visible[i]),
+            onToggleSave: widget.onToggleSave == null
+                ? null
+                : () => widget.onToggleSave!(visible[i]),
+            onReport: widget.onReport == null
+                ? null
+                : () => widget.onReport!(visible[i]),
+          ),
+          if (i != visible.length - 1)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Divider(color: AppColors.cardBorder, height: 1),
+            ),
+        ],
+        if (canCollapse)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Text(
+                  _expanded ? 'Show less' : 'See all (${jobs.length})',
+                  style: const TextStyle(
+                    color: AppColors.accentInfo,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

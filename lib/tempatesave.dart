@@ -170,6 +170,88 @@ class _SavedState extends State<Saved> {
     }
   }
 
+  // ---------- Preview ----------
+
+  void _previewTemplate(TemplateModel t) {
+    final url = t.previewUrl;
+    if (url == null || url.isEmpty) {
+      _toast('No preview available for this template.');
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: AppColors.drawerFill,
+        insetPadding: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          side: const BorderSide(color: AppColors.cardBorder),
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+            maxWidth: 560,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 4, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        t.name,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.sectionHeading,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      icon: const Icon(Icons.close,
+                          color: AppColors.textSecondary),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadii.smallCard),
+                    child: InteractiveViewer(
+                      minScale: 1,
+                      maxScale: 4,
+                      child: Image.network(
+                        url,
+                        fit: BoxFit.contain,
+                        loadingBuilder: (c, child, progress) => progress == null
+                            ? child
+                            : const SizedBox(
+                                height: 200,
+                                child: Center(
+                                    child: CircularProgressIndicator()),
+                              ),
+                        errorBuilder: (_, __, ___) => const SizedBox(
+                          height: 160,
+                          child: Center(
+                            child: Icon(Icons.broken_image_outlined,
+                                color: AppColors.accentGap, size: 40),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // ---------- Build ----------
 
   @override
@@ -278,7 +360,11 @@ class _SavedState extends State<Saved> {
     return InkWell(
       borderRadius: BorderRadius.circular(AppRadii.smallCard),
       onTap: () {
-        if (widget.pickMode) Navigator.pop(context, t);
+        if (widget.pickMode) {
+          Navigator.pop(context, t);
+        } else {
+          _previewTemplate(t);
+        }
       },
       child: Container(
         height: 80,
@@ -316,6 +402,12 @@ class _SavedState extends State<Saved> {
               ),
             ),
             IconButton(
+              tooltip: 'Preview',
+              icon: const Icon(Icons.visibility_outlined,
+                  color: AppColors.accentInfo),
+              onPressed: () => _previewTemplate(t),
+            ),
+            IconButton(
               icon: const Icon(Icons.delete_outline,
                   color: AppColors.accentGap),
               onPressed: () => _deleteTemplate(t),
@@ -325,4 +417,4 @@ class _SavedState extends State<Saved> {
       ),
     );
   }
-}
+}

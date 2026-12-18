@@ -14,7 +14,8 @@ import 'package:printing/printing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import 'app_theme.dart'; // the design tokens file (AppColors, AppTextStyles, ...)
-import 'tempatesave.dart'; // Saved (template picker), TemplateModel, authHeaders()
+import 'tempatesave.dart';
+import 'services/auth_service.dart'; // Saved (template picker), TemplateModel, authHeaders()
 
 class CreateCvPage extends StatefulWidget {
   const CreateCvPage({super.key});
@@ -660,20 +661,31 @@ class _AppDrawer extends StatelessWidget {
               child: Text('EmployScope', style: AppTextStyles.logo),
             ),
             const Divider(color: AppColors.cardBorder),
-            _item(context, Icons.dashboard_outlined, 'Dashboard'),
-            _item(context, Icons.description_outlined, 'Create CV'),
-            _item(context, Icons.logout, 'Logout'),
+            _item(
+              context,
+              Icons.logout,
+              'Logout',
+              () {
+                Navigator.pop(context); // close the drawer first
+                logout(context);
+              },
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _item(BuildContext context, IconData icon, String label) {
+  Widget _item(
+    BuildContext context,
+    IconData icon,
+    String label,
+    VoidCallback onTap,
+  ) {
     return ListTile(
       leading: Icon(icon, color: AppColors.textSecondary),
       title: Text(label, style: AppTextStyles.body),
-      onTap: () => Navigator.pop(context),
+      onTap: onTap,
     );
   }
-}
+}

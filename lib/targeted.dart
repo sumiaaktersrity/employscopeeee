@@ -21,6 +21,7 @@ class _TargetedJobsPageState extends State<TargetedJobsPage> {
   final Set<int> _deletingJobs = {};
   final Set<int> _deletingSkills = {};
   final Set<int> _addingResources = {};
+  final Set<int> _learningSkills = {};
 
   List<Map<String, dynamic>> get _jobSkills =>
       _targetedSkills.where((s) => s['source'] == 'job').toList();
@@ -196,6 +197,47 @@ class _TargetedJobsPageState extends State<TargetedJobsPage> {
       );
     } catch (e) {
       if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(ApiClient.messageFrom(e))),
+      );
+    }
+  }
+
+  /// Tick mark: the skill is learned, so add it to the saved (presaved)
+  /// skills. CV generation reads from there.
+  Future<void> _markLearned(int skillId) async {
+    if (_learningSkills.contains(skillId)) return;
+
+    setState(() => _learningSkills.add(skillId));
+
+    try {
+      final response = await ApiClient.dio.post(
+        '/api/jobs/targeted-skills/$skillId/learned',
+      );
+
+      if (!mounted) return;
+
+      final name = (response.data['skillName'] ?? 'Skill').toString();
+
+      setState(() {
+        for (final skill in _targetedSkills) {
+          if ((skill['id'] as num?)?.toInt() == skillId) {
+            skill['learned'] = true;
+          }
+        }
+        _learningSkills.remove(skillId);
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$name added to your saved skills for your CV.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => _learningSkills.remove(skillId));
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(ApiClient.messageFrom(e))),
@@ -560,6 +602,9 @@ class _TargetedJobsPageState extends State<TargetedJobsPage> {
 
     final isDeleting =
         skillId != null && _deletingSkills.contains(skillId);
+    final isLearned = skill['learned'] == true;
+    final isLearning =
+        skillId != null && _learningSkills.contains(skillId);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -579,6 +624,28 @@ class _TargetedJobsPageState extends State<TargetedJobsPage> {
                     fontSize: 15,
                   ),
                 ),
+              ),
+              IconButton(
+                tooltip: isLearned
+                    ? 'Learned - saved for your CV'
+                    : 'Mark as learned (adds it to your CV skills)',
+                onPressed: skillId == null || isLearned || isLearning
+                    ? null
+                    : () => _markLearned(skillId),
+                icon: isLearning
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        isLearned
+                            ? Icons.check_circle
+                            : Icons.check_circle_outline,
+                        color: isLearned
+                            ? AppColors.accentGood
+                            : AppColors.accentInfo,
+                      ),
               ),
               IconButton(
                 tooltip: 'Remove skill',
@@ -827,4 +894,4 @@ class _TargetedJobsPageState extends State<TargetedJobsPage> {
       ),
     );
   }
-}
+}

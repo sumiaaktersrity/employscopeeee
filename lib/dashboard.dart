@@ -7,6 +7,7 @@ import 'createcv.dart';
 import 'targeted.dart';
 //import '/login.dart';
 import 'presave.dart';
+import 'services/auth_service.dart';
 
 class Dashboard extends StatelessWidget {
   const Dashboard({super.key});
@@ -75,10 +76,11 @@ class Dashboard extends StatelessWidget {
 ),
        
         ListTile(
-          leading: const Icon(Icons.settings, color: Colors.white),
-          title: const Text('Settings', style: TextStyle(color: Colors.white)),
+          leading: const Icon(Icons.logout, color: Colors.white),
+          title: const Text('Logout', style: TextStyle(color: Colors.white)),
           onTap: () {
-            Navigator.pop(context);
+            Navigator.pop(context); // close the drawer first
+            logout(context);
           },
         ),
       ],

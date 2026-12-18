@@ -6,6 +6,7 @@ import '/services/api_client.dart';
 import '/services/cv_service.dart';
 import 'services/job_service.dart';
 import 'app_theme.dart';
+import 'services/auth_service.dart';
 import 'cv_upload_button.dart';
 import 'widgets/cv_analysis_results.dart';
 import '/widgets/matched_jobs_section.dart';
@@ -106,6 +107,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (mounted) setState(() => _savedJobs = previous);
       _toast(ApiClient.messageFrom(e));
     }
+  }
+
+  /// Job description in a themed bottom sheet.
+  void _showJobDetails(JobListing l, {bool withSkillGap = false}) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => _JobDetailsSheet(
+        job: l,
+        onSkillGap: withSkillGap && l.id != null
+            ? () {
+                Navigator.pop(sheetContext);
+                _showSkillGap(l);
+              }
+            : null,
+      ),
+    );
   }
 
   /// Skill gap + recommendations for a targeted job.
@@ -399,7 +418,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         // 3. Matched / Posted jobs
                         MatchedJobsSection(
                           title: _hasAnalysis ? 'Matched Jobs' : 'Posted Jobs',
-                          onSeeAll: () {},
+                          onTapJob: _showJobDetails,
                           onToggleSave: _toggleSave,
                           onReport: _reportJob,
                           jobs: (_hasAnalysis ? _matchedJobs : _postedJobs)
@@ -416,7 +435,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           emptyText:
                               'No targeted jobs yet. Tap the bookmark on any job to save it here.',
                           onToggleSave: _toggleSave,
-                          onTapJob: _showSkillGap,
+                          onTapJob: (l) => _showJobDetails(l, withSkillGap: true),
                           onReport: _reportJob,
                           jobs: _savedJobs
                               .map((j) => j.toListing(isSaved: true))
@@ -475,13 +494,11 @@ class _AppDrawer extends StatelessWidget {
               const SizedBox(height: 24),
               const Divider(color: AppColors.cardBorder, height: 1),
               const SizedBox(height: 12),
-              _DrawerItem(icon: Icons.home_outlined, label: 'Saved Templates'),
               _DrawerItem(
-                icon: Icons.description_outlined,
-                label: 'Your Career goals',
+                icon: Icons.logout,
+                label: 'Logout',
+                onTap: () => logout(context),
               ),
-             
-             
             ],
           ),
         ),
@@ -493,21 +510,111 @@ class _AppDrawer extends StatelessWidget {
 class _DrawerItem extends StatelessWidget {
   final IconData icon;
   final String label;
-  const _DrawerItem({required this.icon, required this.label});
+  final VoidCallback onTap;
+  const _DrawerItem({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          Icon(icon, color: AppColors.textPrimary, size: 20),
-          const SizedBox(width: 16),
-          Text(
-            label,
-            style: AppTextStyles.body.copyWith(color: AppColors.textPrimary),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, color: AppColors.textPrimary, size: 20),
+            const SizedBox(width: 16),
+            Text(
+              label,
+              style: AppTextStyles.body.copyWith(color: AppColors.textPrimary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Job description sheet, same look as the skill-gap sheet.
+class _JobDetailsSheet extends StatelessWidget {
+  final JobListing job;
+  final VoidCallback? onSkillGap;
+
+  const _JobDetailsSheet({required this.job, this.onSkillGap});
+
+  @override
+  Widget build(BuildContext context) {
+    final description = job.description.trim();
+    final place = job.location.trim();
+    return ConstrainedBox(
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        decoration: const BoxDecoration(
+          color: AppColors.drawerFill,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.cardBorder,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(job.title, style: AppTextStyles.sectionHeading),
+              const SizedBox(height: 4),
+              Text(
+                place.isEmpty ? job.company : '${job.company} · $place',
+                style: AppTextStyles.body,
+              ),
+              const SizedBox(height: 16),
+              const Divider(color: AppColors.cardBorder, height: 1),
+              const SizedBox(height: 16),
+              const Text('Job description', style: AppTextStyles.sectionHeading),
+              const SizedBox(height: 10),
+              Text(
+                description.isEmpty
+                    ? 'No description was provided for this job.'
+                    : description,
+                style: AppTextStyles.body.copyWith(height: 1.5),
+              ),
+              if (onSkillGap != null) ...[
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: onSkillGap,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.textPrimary,
+                      side: const BorderSide(
+                          color: AppColors.secondaryButtonBorder),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.circular(AppRadii.pillButton),
+                      ),
+                    ),
+                    child: const Text('Skill gap & recommendations'),
+                  ),
+                ),
+              ],
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
