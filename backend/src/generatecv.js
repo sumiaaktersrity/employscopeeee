@@ -666,7 +666,7 @@ router.post('/', requireUser, async (req, res, next) => {
       else if (type === 'participation') addedPart.push(text);
     }
 
-    skills = mergeUnique(skills, addedSkills);
+    skills = mergeUnique(skills, addedSkills,profile.skills);
     if (!skills.length) skills = profile.skills;
 
     const pickedExp = pickLines(ai.experiences, profile.experiences, 5);
