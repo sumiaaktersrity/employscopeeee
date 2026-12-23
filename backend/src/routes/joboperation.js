@@ -626,10 +626,27 @@ jobsRouter.get('/targeted-skills', wrap(async (req, res) => {
 
   if (error) throw error;
 
+  // A targeted skill counts as "learned" once it is in the user's saved
+  // (presaved) skills, which is where CV generation reads from.
+  const { data: have, error: haveError } = await supabase
+    .from('UserSkill')
+    .select('skillname')
+    .eq('userid', req.userId)
+    .eq('source', 'manual');
+
+  if (haveError) throw haveError;
+
+  const learnedNames = new Set(
+    (have || []).map((r) => String(r.skillname || '').trim().toLowerCase())
+  );
+
   const skills = (data || []).map((skill) => ({
     id: skill.id,
     skilllName: skill.skilllName,
     source: skill.source || 'manual',
+    learned: learnedNames.has(
+      String(skill.skilllName || '').trim().toLowerCase()
+    ),
     resources: skill.LearningResource || [],
   }));
 
@@ -837,6 +854,59 @@ jobsRouter.delete('/targeted-skills/:id', wrap(async (req, res) => {
     deleted: true,
     skillId: id,
   });
+}));
+
+// POST /api/jobs/targeted-skills/:id/learned
+// Marks a targeted skill as learned by adding it to the user's saved
+// (presaved) skills, so it is available to CV generation.
+// Safe to call twice: an existing skill (any letter case) is not duplicated.
+jobsRouter.post('/targeted-skills/:id/learned', wrap(async (req, res) => {
+  const id = idParam(req);
+
+  if (!id) {
+    return res.status(400).json({ error: 'Invalid targeted skill ID.' });
+  }
+
+  const { data: skill, error: skillError } = await supabase
+    .from('LearningRecommendation')
+    .select('id, skilllName')
+    .eq('id', id)
+    .eq('userId', req.userId)
+    .maybeSingle();
+
+  if (skillError) throw skillError;
+
+  if (!skill) {
+    return res.status(404).json({ error: 'Targeted skill not found.' });
+  }
+
+  const name = String(skill.skilllName || '').trim().slice(0, 80);
+
+  if (!name) {
+    return res.status(400).json({ error: 'This skill has no name.' });
+  }
+
+  const { data: existing, error: existingError } = await supabase
+    .from('UserSkill')
+    .select('skillname')
+    .eq('userid', req.userId)
+    .eq('source', 'manual');
+
+  if (existingError) throw existingError;
+
+  const already = (existing || []).some(
+    (r) => String(r.skillname || '').trim().toLowerCase() === name.toLowerCase()
+  );
+
+  if (!already) {
+    const { error: insertError } = await supabase
+      .from('UserSkill')
+      .insert({ userid: req.userId, skillname: name, source: 'manual' });
+
+    if (insertError) throw insertError;
+  }
+
+  res.json({ learned: true, added: !already, skillName: name });
 }));
 
 // POST /api/jobs/targeted-skills/:id/resources
